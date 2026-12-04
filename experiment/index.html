@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>マウス・ステアリング実験</title>
+<script defer src="steering_experiment_config.js"></script>
+<script defer src="steering_experiment.js"></script>
+<style>
+:root{color-scheme:light;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans",Meiryo,sans-serif;color:#172033;background:#f5f7fb}
+*{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}
+main{min-height:100vh;display:grid;place-items:center;padding:28px}
+.layout{width:min(1080px,100%);display:grid;grid-template-columns:minmax(350px,460px) 1fr;gap:22px;align-items:start}
+.panel{background:white;border:1px solid #d8dee9;border-radius:8px;padding:24px}
+h1,h2,p{margin:0 0 14px}h1{font-size:1.52rem}h2{font-size:1.15rem}form,.fields{display:grid;gap:12px}
+label,legend{font-size:.9rem;font-weight:650}label.field{display:grid;gap:4px}
+input,select,button{font:inherit}input:not([type=checkbox]),select,button{min-height:38px;border:1px solid #b8c1d1;border-radius:6px;background:#fff;padding:6px 9px;color:inherit}
+button{cursor:pointer}button:hover{border-color:#1f6feb}button.primary{background:#1f6feb;border-color:#1f6feb;color:white;font-weight:700}button:disabled{opacity:.45;cursor:default}
+fieldset{margin:0;border:1px solid #d8dee9;border-radius:6px;padding:10px 12px}fieldset label{margin-right:12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair input{width:100%}ol{padding-left:1.4em}li{margin:.55em 0}
+.note{background:#eef5ff;border-left:4px solid #1f6feb;padding:10px 12px;margin:0}.error{color:#af2e22;margin:0}
+#stage{position:fixed;inset:0;background:#fff}canvas{display:block;width:100%;height:100%;touch-action:none}
+.bar{position:absolute;top:0;left:0;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 12px;background:#f5f7fb;border-bottom:1px solid #d8dee9;font-size:.88rem}
+.actions{display:flex;gap:6px}.actions button{min-height:32px;font-size:.85rem}
+#message{position:absolute;bottom:0;width:100%;text-align:center;margin:0;padding:6px 12px;background:#eef5ff;color:#21436f;pointer-events:none}
+#message[data-tone=error]{background:#fff0ee;color:#972d26}
+#done .panel{width:min(540px,100%)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #1f6feb}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.bar{flex-wrap:wrap}main{padding:14px}}
+</style>
+</head>
+<body>
+<main id="setup"><div class="layout">
+<section class="panel"><h1>マウス・ステアリング実験</h1>
+<form id="form">
+<label class="field">参加者ID<input id="participant" required maxlength="64" autocomplete="off" placeholder="例：001"></label>
+<label class="field">実験種別<select id="mode"><option value="scale">スケール効果</option><option value="position">画面上の絶対位置（3×3）</option></select></label>
+<div class="pair"><label class="field">経路長 A（CSS px）<input id="lengths" required></label><label class="field">経路幅 W（CSS px）<input id="widths" required></label></div>
+<div id="scaleFields" class="fields">
+<fieldset><legend>経路形状</legend><label><input type="checkbox" id="line"> 水平直線</label><label><input type="checkbox" id="circle"> 時計回りの円</label></fieldset>
+<label class="field">マウス移動量に掛ける倍率 S<input id="gains"></label>
+<label class="field">マウスの相対移動量<select id="inputMode"><option value="pointer">通常ポインタの変位（S ≥ 1）</option><option value="raw">加速なしを要求（対応ブラウザ）</option><option value="standard">ブラウザ標準</option></select></label>
+</div>
+<div class="pair"><label class="field">計測ブロック数<input id="blocks" type="number" min="1" max="100" required></label>
+<label class="field">各条件の反復数／ブロック<input id="repeats" type="number" min="1" max="100" required></label></div>
+<label><input id="practice" type="checkbox"> 計測前に各条件を1回練習する</label>
+<p id="count" class="note"></p><p id="error" class="error" role="alert"></p>
+<button class="primary" type="submit">実験開始</button>
+</form></section>
+<section class="panel"><h2>実験前説明</h2><p id="description"></p>
+<ol><li>緑の開始点でマウスの左ボタンを押し、そのまま入口線を横切ってください。</li>
+<li>直線は左から右へ、円は上端の線から時計回りに1周します。入口から出口までの時間を計測します。</li>
+<li>通路の外に出ると失敗です。ボタンを離し、同じ条件をやり直してください。</li>
+<li>試行途中にボタンを離した場合や画面が切り替わった場合は、中断として記録します。CSVは途中でも保存できます。</li></ol>
+<p>長さ・幅・倍率は半角カンマで複数指定できます。画面内の位置をディスプレイに固定する場合は、開始前に全画面にしてください。</p>
+<button id="fullscreen" type="button">全画面にする</button></section>
+</div></main>
+<section id="stage" hidden><canvas id="canvas" aria-label="ステアリング課題"></canvas>
+<header class="bar" id="bar"><b id="status"></b><div class="actions"><button id="pause">休憩</button><button id="save">CSV保存</button><button id="end">終了</button></div></header>
+<p id="message" role="status"></p></section>
+<main id="done" hidden><section class="panel"><h1 id="doneTitle"></h1><p id="summary"></p><div class="actions"><button class="primary" id="export">CSV保存</button><button id="back">設定に戻る</button></div></section></main>
+</body></html>
