@@ -8,6 +8,7 @@ const modeNames = { scale: "スケール効果", position: "絶対位置" };
 let session = null;
 let attempt = null;
 let path = null;
+let trail = [];
 let lockPending = false;
 const settings = {};
 
@@ -140,6 +141,7 @@ function fits(p) {
 
 function prepare(message = "") {
   const t = session.trials[session.index];
+  trail = [];
   path = geometry(t, session.w, session.h);
   const location = ["左上","上中央","右上","左中央","中央","右中央","左下","下中央","右下"][t.cell];
   const factor = session.mode === "scale" ? "S = " + t.gain : location;
@@ -174,6 +176,14 @@ function draw() {
   }
   gate(entryX,entryY,"#16794c");
   if (shape === "line") gate(exitX,cy,"#1f6feb");
+  if (trail.length > 1) {
+    ctx.save();
+    ctx.strokeStyle = "#1f6feb"; ctx.lineWidth = 2;
+    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(trail[0].x,trail[0].y);
+    for (let i = 1; i < trail.length; i++) ctx.lineTo(trail[i].x,trail[i].y);
+    ctx.stroke(); ctx.restore();
+  }
   if (!attempt) {
     ctx.fillStyle = "#16794c"; ctx.beginPath(); ctx.arc(startX,startY,startRadius,0,tau); ctx.fill();
   } else {
@@ -239,6 +249,12 @@ function validSegment(p,q,g) {
   return dist(nearest) >= g.radius-g.width/2-tol && Math.max(dist(p),dist(q)) <= g.radius+g.width/2+tol;
 }
 
+function addTrace(point) {
+  const last = trail[trail.length-1];
+  if (!last || point.x !== last.x || point.y !== last.y || point.t !== last.t)
+    trail.push({...point});
+}
+
 function move(q) {
   const a = attempt;
   if (!a || !a.ready) return;
@@ -247,7 +263,7 @@ function move(q) {
   a.point = q;
   if (a.entry === null) {
     const hit = crossGate(p,q,path.entryX,path.entryY,path.width);
-    if (!hit) { draw(); return; }
+    if (!hit) { addTrace(q); draw(); return; }
     a.entry = hit.t; p = hit;
     setMessage(path.shape === "circle" ? "時計回りに1周してください。" : "右側の出口線まで進んでください。");
   }
@@ -258,6 +274,7 @@ function move(q) {
     if (hit && a.angle + angleChange(p,hit,path) >= tau-1e-6) finish = hit;
   }
   if (!validSegment(p,finish || q,path)) { closeAttempt("wall",q); return; }
+  addTrace(finish || q);
   if (finish) { closeAttempt("success",finish); return; }
   if (path.shape === "circle") {
     a.angle += angleChange(p,q,path);
@@ -281,6 +298,8 @@ async function startAttempt(e) {
     iso:new Date().toISOString(), entry:null, angle:0,
     ready:session.inputMode === "native" || session.inputMode === "pointer" };
   attempt = a;
+  trail = [];
+  addTrace(a.point);
   if (a.ready) {
     canvas.setPointerCapture(e.pointerId);
     canvas.style.cursor = "none";
@@ -308,6 +327,7 @@ function lockFailure(detail) {
   if (!attempt || attempt.ready) return;
   const a = attempt;
   attempt = null;
+  trail = [];
   releaseInput(a);
   setMessage("マウスを捕捉できません。もう一度開始点を押すか、設定で「通常ポインタの変位」を選んでください。" + (detail || ""),true);
   draw();
@@ -321,6 +341,7 @@ function closeAttempt(reason, point = attempt?.point) {
   releaseInput(a);
   const success = reason === "success";
   if (a.ready) {
+    addTrace(point);
     const elapsed = Math.max(0,point.t-a.start);
     const entry = a.entry === null ? null : a.entry-a.start;
     const row = {
@@ -335,7 +356,8 @@ function closeAttempt(reason, point = attempt?.point) {
       startedAtIso:a.iso, endedAtIso:new Date().toISOString(), mtMs:elapsed,
       coreEntryMs:entry, coreExitMs:success ? elapsed : null, coreMtMs:success ? point.t-a.entry : null,
       success, countedAsTrial:success, deviated:reason === "wall" || reason === "reverse_entry",
-      errorType:success ? "" : reason, endpointX:point.x, endpointY:point.y
+      errorType:success ? "" : reason, endpointX:point.x, endpointY:point.y,
+      trajectory:JSON.stringify(trail.map(p => ({x:p.x,y:p.y,elapsedMs:p.t-a.start})))
     };
     session.records.push(row);
   }
