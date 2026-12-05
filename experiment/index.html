@@ -10,7 +10,8 @@
 :root{color-scheme:light;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans",Meiryo,sans-serif;color:#172033;background:#f5f7fb}
 *{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}
 main{min-height:100vh;display:grid;place-items:center;padding:28px}
-.layout{width:min(1080px,100%);display:grid;grid-template-columns:minmax(350px,460px) 1fr;gap:22px;align-items:start}
+.layout{width:min(1080px,100%);display:grid;grid-template-columns:minmax(350px,460px) minmax(0,1fr);gap:22px;align-items:start}
+.setup-side{display:grid;gap:22px;min-width:0}
 .panel{background:white;border:1px solid #d8dee9;border-radius:8px;padding:24px}
 h1,h2,p{margin:0 0 14px}h1{font-size:1.52rem}h2{font-size:1.15rem}form,.fields{display:grid;gap:12px}
 label,legend{font-size:.9rem;font-weight:650}label.field{display:grid;gap:4px}
@@ -19,13 +20,42 @@ button{cursor:pointer}button:hover{border-color:#1f6feb}button.primary{backgroun
 fieldset{margin:0;border:1px solid #d8dee9;border-radius:6px;padding:10px 12px}fieldset label{margin-right:12px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair input{width:100%}ol{padding-left:1.4em}li{margin:.55em 0}
 .note{background:#eef5ff;border-left:4px solid #1f6feb;padding:10px 12px;margin:0}.error{color:#af2e22;margin:0}
-#stage{position:fixed;inset:0;background:#fff}canvas{display:block;width:100%;height:100%;touch-action:none}
+#previewPanel{min-width:0;display:grid;gap:10px}
+#previewPanel h2,#previewPanel p{margin:0}
+#previewChoice{grid-template-columns:repeat(2,minmax(0,1fr))}
+#previewChoice select{width:100%;min-width:0}
+#previewDimensions,#previewLimits{font-size:.9rem}
+#previewLimits{color:#45546b;white-space:pre-line}
+#previewWarning{color:#754600;background:#fff5d6;border-left:3px solid #b87c15;padding:8px 10px}
+#previewWarning:empty,#previewDimensions:empty,#previewLimits:empty{display:none}
+.course-scroll{width:100%;max-height:min(48vh,420px);overflow:auto;border:1px solid #d8dee9;border-radius:4px;background:#fff}
+.course-scroll>div{position:relative;margin:0 auto}
+.course-scroll canvas{display:block;position:sticky;top:0;left:0}
+#scaleFields p{margin:0;font-size:.9rem}
+#scaleSizePage{display:grid;grid-template-columns:minmax(0,1fr);place-items:stretch;align-content:start;gap:16px}
+.size-controls{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:14px 20px}
+.size-controls h1{flex:1 1 auto;margin:0}
+.size-controls label{display:flex;align-items:center;gap:6px}
+.size-controls select{max-width:12ch}
+#scaleSizePage section{min-width:0}
+#scaleSizePage section h2{margin-bottom:4px}
+#scaleSizePage section p{margin-bottom:10px;color:#45546b;font-size:.9rem}
+#scaleSizePage .course-scroll{max-height:65vh}
+#stage{position:fixed;inset:0;background:#fff}#canvas{display:block;width:100%;height:100%;touch-action:none}
+#stage.measuring[hidden]{display:block!important;visibility:hidden;pointer-events:none}
+#reviewCells{position:absolute;inset:0;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr))}
+#reviewCells button{min-height:0;padding:0;border:0;border-radius:0;background:transparent}
+#reviewCells button:not(:nth-child(3n)){border-right:1px solid #b8c1d1}
+#reviewCells button:nth-child(-n+6){border-bottom:1px solid #b8c1d1}
+#reviewCells button:hover{background:rgba(31,111,235,.04)}
+#reviewCells button:focus-visible{outline-offset:-4px}
 .bar{position:absolute;top:0;left:0;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 12px;background:#f5f7fb;border-bottom:1px solid #d8dee9;font-size:.88rem}
 .actions{display:flex;gap:6px}.actions button{min-height:32px;font-size:.85rem}
 #message{position:absolute;bottom:0;width:100%;text-align:center;margin:0;padding:6px 12px;background:#eef5ff;color:#21436f;pointer-events:none}
 #message[data-tone=error]{background:#fff0ee;color:#972d26}
-#done .panel{width:min(540px,100%)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #1f6feb}
-@media(max-width:760px){.layout{grid-template-columns:1fr}.bar{flex-wrap:wrap}main{padding:14px}}
+#done .panel{width:min(540px,100%)}button:focus-visible,input:focus-visible,select:focus-visible,.course-scroll:focus-visible{outline:3px solid #1f6feb}
+@media(max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}.bar{flex-wrap:wrap}main{padding:14px}}
+@media(max-width:600px){.size-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px}.size-controls h1{font-size:1.1rem}.size-controls button{grid-area:1/2;justify-self:end}.size-controls label{display:grid;gap:2px}.size-controls select{max-width:100%;width:100%}#scaleSizePage section{padding:14px}}
 </style>
 </head>
 <body>
@@ -34,11 +64,11 @@ fieldset{margin:0;border:1px solid #d8dee9;border-radius:6px;padding:10px 12px}f
 <form id="form">
 <label class="field">参加者ID<input id="participant" required maxlength="64" autocomplete="off" placeholder="例：001"></label>
 <label class="field">実験種別<select id="mode"><option value="scale">スケール効果</option><option value="position">画面上の絶対位置（3×3）</option></select></label>
-<div class="pair"><label class="field">経路長 A（CSS px）<input id="lengths" required></label><label class="field">経路幅 W（CSS px）<input id="widths" required></label></div>
+<div class="pair"><label class="field"><span id="lengthLabel">経路長 A（CSS px）</span><input id="lengths" required></label><label class="field">経路幅 W（CSS px）<input id="widths" required></label></div>
 <div id="scaleFields" class="fields">
-<fieldset><legend>経路形状</legend><label><input type="checkbox" id="line"> 水平直線</label><label><input type="checkbox" id="circle"> 時計回りの円</label></fieldset>
-<label class="field">マウス移動量に掛ける倍率 S<input id="gains"></label>
-<label class="field">マウスの相対移動量<select id="inputMode"><option value="pointer">通常ポインタの変位（S ≥ 1）</option><option value="raw">加速なしを要求（対応ブラウザ）</option><option value="standard">ブラウザ標準</option></select></label>
+<p>各A・Wの組み合わせで、水平直線と時計回りの円を実施します。</p>
+<button id="scaleSizeOpen" type="button">設定したサイズを見る</button>
+<label class="field">マウスの相対移動量<select id="inputMode"><option value="pointer">通常ポインタの変位</option><option value="raw">加速なしを要求（対応ブラウザ）</option><option value="standard">ブラウザ標準</option></select></label>
 </div>
 <div class="pair"><label class="field">計測ブロック数<input id="blocks" type="number" min="1" max="100" required></label>
 <label class="field">各条件の反復数／ブロック<input id="repeats" type="number" min="1" max="100" required></label></div>
@@ -46,17 +76,61 @@ fieldset{margin:0;border:1px solid #d8dee9;border-radius:6px;padding:10px 12px}f
 <p id="count" class="note"></p><p id="error" class="error" role="alert"></p>
 <button class="primary" type="submit">実験開始</button>
 </form></section>
+<div class="setup-side">
+<section class="panel" id="previewPanel" aria-labelledby="previewTitle" hidden>
+<h2 id="previewTitle">円経路の実寸プレビュー</h2>
+<div class="pair" id="previewChoice">
+<label class="field">円周 A（CSS px）<select id="previewLength"></select></label>
+<label class="field">幅 W（CSS px）<select id="previewWidth"></select></label>
+</div>
+<p id="previewDimensions"></p>
+<p id="previewLimits"></p>
+<div id="previewScroll" class="course-scroll" tabindex="0" role="region" aria-label="実寸プレビューのスクロール領域">
+<div id="previewSurface"><canvas id="previewCanvas" role="img" aria-label="円経路と開始点"></canvas></div>
+</div>
+<p id="previewWarning" role="status"></p>
+<button type="button" id="reviewOpen">9位置の配置・試走を確認</button>
+</section>
 <section class="panel"><h2>実験前説明</h2><p id="description"></p>
 <ol><li>緑の開始点でマウスの左ボタンを押し、そのまま入口線を横切ってください。</li>
 <li>直線は左から右へ、円は上端の線から時計回りに1周します。入口から出口までの時間を計測します。</li>
 <li>通路の外に出ると失敗です。ボタンを離し、同じ条件をやり直してください。</li>
 <li>試行途中にボタンを離した場合や画面が切り替わった場合は、中断として記録します。CSVは途中でも保存できます。</li>
-<li>操作中の軌跡を青線で表示します。CSVのtrajectory列には、倍率適用後の座標x・y（CSS px）と押下からの経過時間elapsedMs（ms）をJSON形式で保存します。</li></ol>
-<p>長さ・幅・倍率は半角カンマで複数指定できます。画面内の位置をディスプレイに固定する場合は、開始前に全画面にしてください。</p>
-<button id="fullscreen" type="button">全画面にする</button></section>
+<li>操作中の軌跡を青線で表示します。CSVのtrajectory列には、カーソルの座標x・y（CSS px）と押下からの経過時間elapsedMs（ms）をJSON形式で保存します。</li></ol>
+<p>経路長と幅は半角カンマで複数指定できます。画面内の位置をディスプレイに固定する場合は、開始前に全画面にしてください。</p>
+<button id="fullscreen" type="button">全画面にする</button></section></div>
 </div></main>
+<main id="scaleSizePage" aria-labelledby="sizeTitle" hidden>
+<header class="panel size-controls"><h1 id="sizeTitle">経路の実寸確認</h1>
+<label>経路長 A（CSS px）<select id="sizeLength"></select></label>
+<label>経路幅 W（CSS px）<select id="sizeWidth"></select></label>
+<button type="button" id="scaleSizeBack">設定に戻る</button></header>
+<section class="panel" aria-labelledby="lineTitle"><h2 id="lineTitle">水平直線</h2>
+<p id="lineDimensions"></p>
+<div id="lineScroll" class="course-scroll" tabindex="0" role="region" aria-label="直線経路の実寸表示">
+<div id="lineSurface"><canvas id="lineCanvas" role="img" aria-label="水平直線の経路と開始点"></canvas></div>
+</div></section>
+<section class="panel" aria-labelledby="circleTitle"><h2 id="circleTitle">時計回りの円</h2>
+<p id="circleDimensions" role="status"></p>
+<div id="circleScroll" class="course-scroll" tabindex="0" role="region" aria-label="円経路の実寸表示">
+<div id="circleSurface"><canvas id="circleCanvas" role="img" aria-label="時計回りの円経路と開始点"></canvas></div>
+</div></section>
+</main>
 <section id="stage" hidden><canvas id="canvas" aria-label="ステアリング課題"></canvas>
-<header class="bar" id="bar"><b id="status"></b><div class="actions"><button id="pause">休憩</button><button id="save">CSV保存</button><button id="end">終了</button></div></header>
+<div id="reviewCells" role="group" aria-label="試走する位置" hidden>
+<button type="button" data-cell="0" aria-label="左上で試走"></button>
+<button type="button" data-cell="1" aria-label="上中央で試走"></button>
+<button type="button" data-cell="2" aria-label="右上で試走"></button>
+<button type="button" data-cell="3" aria-label="左中央で試走"></button>
+<button type="button" data-cell="4" aria-label="中央で試走"></button>
+<button type="button" data-cell="5" aria-label="右中央で試走"></button>
+<button type="button" data-cell="6" aria-label="左下で試走"></button>
+<button type="button" data-cell="7" aria-label="下中央で試走"></button>
+<button type="button" data-cell="8" aria-label="右下で試走"></button>
+</div>
+<header class="bar" id="bar"><b id="status"></b>
+<div class="actions" id="sessionActions"><button id="pause">休憩</button><button id="save">CSV保存</button><button id="end">終了</button></div>
+<div class="actions" id="reviewActions" hidden><button type="button" id="reviewMap">9位置一覧</button><button type="button" id="reviewBack">設定に戻る</button></div></header>
 <p id="message" role="status"></p></section>
 <main id="done" hidden><section class="panel"><h1 id="doneTitle"></h1><p id="summary"></p><div class="actions"><button class="primary" id="export">CSV保存</button><button id="back">設定に戻る</button></div></section></main>
 </body></html>
